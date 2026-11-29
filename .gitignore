@@ -1,0 +1,12 @@
+# Never commit credentials
+*.json
+!package.json
+.env
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# Pipeline outputs (published as GitHub Releases, not committed)
+outputs/

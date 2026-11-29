@@ -1,0 +1,10 @@
+# Pilot area. District boundary for the Step 0 check only;
+# Step 1 replaces it with LGD-coded village/taluka boundaries.
+area:
+  state: Maharashtra
+  district: Solapur
+  boundary_asset: FAO/GAUL/2015/level2
+  # Census of India 2011 reports Solapur district at 14,895 km2.
+  # GAUL is a coarse boundary, so the check allows +/-10%.
+  expected_area_km2: 14895
+  area_tolerance: 0.10
