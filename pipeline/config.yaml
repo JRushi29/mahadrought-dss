@@ -8,3 +8,14 @@ area:
   # GAUL is a coarse boundary, so the check allows +/-10%.
   expected_area_km2: 14895
   area_tolerance: 0.10
+
+# Step 1 boundary sources (open data on GitHub Releases) and checks.
+boundaries:
+  district_lgd: 496
+  expected_talukas: 11
+  min_lgd_link_share: 0.97
+  cache_dir: .cache/sources
+  lgd_districts_url: https://github.com/yashveeeeeeer/india-geodata/releases/download/admin/districts/LGD_Districts.parquet
+  lgd_subdistricts_url: https://github.com/yashveeeeeeer/india-geodata/releases/download/admin/subdistricts/LGD_Subdistricts.parquet
+  lgd_villages_url: https://github.com/yashveeeeeeer/india-geodata/releases/download/admin/villages/LGD_Villages.parquet
+  slusi_mws_url: https://github.com/ramSeraph/indian_water_features/releases/download/hydro-boundaries/SLUSI_MicroWatersheds.parquet

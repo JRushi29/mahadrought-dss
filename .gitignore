@@ -10,3 +10,4 @@ __pycache__/
 
 # Pipeline outputs (published as GitHub Releases, not committed)
 outputs/
+.cache/
