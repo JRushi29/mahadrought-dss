@@ -29,6 +29,9 @@ jobs:
           EE_SERVICE_ACCOUNT_KEY: ${{ secrets.EE_SERVICE_ACCOUNT_KEY }}
           EE_PROJECT: ${{ vars.EE_PROJECT }}
         run: python validate_assets.py
+      - name: Print results table
+        if: always()
+        run: cat pipeline/outputs/validation/assets.md
       - name: Keep the results
         if: always()
         uses: actions/upload-artifact@v4

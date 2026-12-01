@@ -5,7 +5,7 @@ datasets:
   # Rainfall
   - {id: UCSB-CHC/CHIRPS/V3/DAILY_SAT, use: "Rainfall baseline and SPI (CHIRPS v3, IMERG-partitioned)", bands: [precipitation], live: true, max_age_days: 45}
   - {id: UCSB-CHC/CHIRPS/V3/DAILY_RNL, use: "Rainfall baseline (CHIRPS v3, ERA5-partitioned)", bands: [precipitation], live: true, max_age_days: 90}
-  - {id: UCSB-CHG/CHIRPS/DAILY, use: "Rainfall, CHIRPS v2 continuity", bands: [precipitation], live: true, max_age_days: 60}
+  - {id: UCSB-CHG/CHIRPS/DAILY, use: "Rainfall, CHIRPS v2 continuity only (archive; live monitoring uses v3)", bands: [precipitation]}
   - {id: NASA/GPM_L3/IMERG_V07, use: "Near-real-time rainfall, dry spells", bands: [precipitation], live: true, max_age_days: 120}
   # Weather and evapotranspiration
   - {id: ECMWF/ERA5_LAND/DAILY_AGGR, use: "Temperature, radiation, wind, humidity for PET/SPEI", bands: [temperature_2m, total_evaporation_sum, potential_evaporation_sum], live: true, max_age_days: 30}
