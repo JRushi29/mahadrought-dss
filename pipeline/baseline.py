@@ -27,6 +27,7 @@ import pandas as pd
 from ee_auth import init_ee
 
 SCALE = 250
+CRS = "EPSG:32643"  # fixed grid so every dataset and every check samples the same 250 m pixels
 
 
 def periods(year):
@@ -102,7 +103,7 @@ def run(villages, year):
     out = []
     for start, end in periods(year):  # one period per request keeps Earth Engine within its concurrency limit
         img = period_image(start, end)
-        table = img.reduceRegions(fc, ee.Reducer.mean(), SCALE).map(lambda f: f.setGeometry(None))
+        table = img.reduceRegions(fc, ee.Reducer.mean(), SCALE, CRS).map(lambda f: f.setGeometry(None))
         df = compute(table)
         df["period_start"] = str(start)
         out.append(df.drop(columns=[c for c in ["geo"] if c in df.columns]))

@@ -12,7 +12,7 @@ import ee
 import geopandas as gpd
 import pandas as pd
 
-from baseline import periods
+from baseline import CRS, periods
 from ee_auth import init_ee
 
 SCALE = 250
@@ -22,10 +22,10 @@ def recompute(village_geom, start, end):
     g = ee.Geometry(village_geom)
     s, e = ee.Date(start), ee.Date(end)
     daily = ee.ImageCollection("UCSB-CHC/CHIRPS/V3/DAILY_RNL").filterDate(s, e).select("precipitation")
-    rain = ee.Number(daily.map(lambda i: ee.Feature(None, i.reduceRegion(ee.Reducer.mean(), g, SCALE)))
+    rain = ee.Number(daily.map(lambda i: ee.Feature(None, i.reduceRegion(ee.Reducer.mean(), g, SCALE, CRS)))
                      .aggregate_sum("precipitation"))
     t2m = (ee.ImageCollection("ECMWF/ERA5_LAND/DAILY_AGGR").filterDate(s, e).select("temperature_2m")
-           .mean().subtract(273.15).reduceRegion(ee.Reducer.mean(), g, SCALE).get("temperature_2m"))
+           .mean().subtract(273.15).reduceRegion(ee.Reducer.mean(), g, SCALE, CRS).get("temperature_2m"))
     return ee.Dictionary({"rain_mm": rain, "t2m_c": t2m}).getInfo()
 
 
