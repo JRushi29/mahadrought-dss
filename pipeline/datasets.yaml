@@ -1,0 +1,38 @@
+# Earth Engine datasets the pilot plans to use. Step 2 (validate_assets.py) checks each one.
+# bands: bands the pipeline will read (must exist). live: true = expected to keep updating,
+# max_age_days = how stale the newest image may be before it is flagged.
+datasets:
+  # Rainfall
+  - {id: UCSB-CHC/CHIRPS/V3/DAILY_SAT, use: "Rainfall baseline and SPI (CHIRPS v3, IMERG-partitioned)", bands: [precipitation], live: true, max_age_days: 45}
+  - {id: UCSB-CHC/CHIRPS/V3/DAILY_RNL, use: "Rainfall baseline (CHIRPS v3, ERA5-partitioned)", bands: [precipitation], live: true, max_age_days: 90}
+  - {id: UCSB-CHG/CHIRPS/DAILY, use: "Rainfall, CHIRPS v2 continuity", bands: [precipitation], live: true, max_age_days: 60}
+  - {id: NASA/GPM_L3/IMERG_V07, use: "Near-real-time rainfall, dry spells", bands: [precipitation], live: true, max_age_days: 120}
+  # Weather and evapotranspiration
+  - {id: ECMWF/ERA5_LAND/DAILY_AGGR, use: "Temperature, radiation, wind, humidity for PET/SPEI", bands: [temperature_2m, total_evaporation_sum, potential_evaporation_sum], live: true, max_age_days: 30}
+  - {id: MODIS/061/MOD16A2GF, use: "ET anomaly", bands: [ET, PET], live: true, max_age_days: 400}
+  # Vegetation and temperature
+  - {id: MODIS/061/MOD13Q1, use: "NDVI/EVI, VCI (Terra)", bands: [NDVI, EVI, SummaryQA], live: true, max_age_days: 45}
+  - {id: MODIS/061/MYD13Q1, use: "NDVI/EVI, VCI (Aqua)", bands: [NDVI, EVI, SummaryQA], live: true, max_age_days: 45}
+  - {id: NASA/VIIRS/002/VNP13A1, use: "NDVI continuity after MODIS", bands: [NDVI, EVI], live: true, max_age_days: 60}
+  - {id: MODIS/061/MOD11A2, use: "Land surface temperature, TCI", bands: [LST_Day_1km, QC_Day], live: true, max_age_days: 30}
+  - {id: MODIS/061/MCD15A3H, use: "fAPAR/LAI anomaly", bands: [Fpar, Lai], live: true, max_age_days: 30}
+  - {id: COPERNICUS/S2_SR_HARMONIZED, use: "10 m NDVI/NDWI, crop and water mapping", bands: [B4, B8, B11, SCL], live: true, max_age_days: 15}
+  - {id: LANDSAT/LC09/C02/T1_L2, use: "30 m NDVI and LST", bands: [SR_B4, SR_B5, ST_B10, QA_PIXEL], live: true, max_age_days: 30}
+  - {id: LANDSAT/LC08/C02/T1_L2, use: "30 m NDVI and LST", bands: [SR_B4, SR_B5, ST_B10, QA_PIXEL], live: true, max_age_days: 30}
+  # Soil moisture and radar
+  - {id: NASA/SMAP/SPL4SMGP/008, use: "Surface and root-zone soil moisture", bands: [sm_surface, sm_rootzone], live: true, max_age_days: 30}
+  - {id: COPERNICUS/S1_GRD, use: "Water extent through cloud", bands: [VV, VH], live: true, max_age_days: 30}
+  # Surface water and land cover
+  - {id: JRC/GSW1_4/GlobalSurfaceWater, use: "Water occurrence, perennial vs seasonal", bands: [occurrence, seasonality, max_extent]}
+  - {id: JRC/GSW1_4/MonthlyHistory, use: "Monthly water history", bands: [water]}
+  - {id: ESA/WorldCover/v200, use: "Land cover 2021", bands: [Map]}
+  - {id: GOOGLE/DYNAMICWORLD/V1, use: "Near-real-time land cover, cropland mask", bands: [label, crops, water], live: true, max_age_days: 15}
+  # Terrain and soil
+  - {id: COPERNICUS/DEM/GLO30, use: "Terrain, slope, catchments", bands: [DEM]}
+  - {id: OpenLandMap/SOL/SOL_TEXTURE-CLASS_USDA-TT_M/v02, use: "Soil texture for water balance", bands: [b0]}
+  # Climate
+  - {id: IDAHO_EPSCOR/TERRACLIMATE, use: "Long-term water balance, PDSI", bands: [pr, aet, pet, def, pdsi], live: true, max_age_days: 730}
+  - {id: NASA/GDDP-CMIP6, use: "Future projections (Phase 4)", bands: [pr, tas]}
+  # People and settlements
+  - {id: WorldPop/GP/100m/pop, use: "Gridded population", bands: [population]}
+  - {id: GOOGLE/Research/open-buildings/v3/polygons, use: "Settlement footprint for camp siting", bands: []}

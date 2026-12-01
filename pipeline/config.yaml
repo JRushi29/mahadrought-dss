@@ -8,6 +8,8 @@ area:
   # GAUL is a coarse boundary, so the check allows +/-10%.
   expected_area_km2: 14895
   area_tolerance: 0.10
+  # Solapur district bounding box (lon/lat), from boundaries-v1
+  bbox: [74.607, 17.146, 76.429, 18.554]
 
 # Step 1 boundary sources (open data on GitHub Releases) and checks.
 boundaries:
