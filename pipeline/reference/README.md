@@ -16,4 +16,4 @@
 | `declared_gr_20261119` | 202611191555481141 | 19-11-2026 | 6 additional talukas after 20% ground truthing |
 | `declared_2026` | — | — | Declared in either final GR (310 talukas) |
 
-The GRs give no moderate/severe class. Greater Mumbai and Mumbai Suburban are excluded (fully urban; no taluka-level declaration). The table has 354 talukas from the LGD boundary layer; 44 were not declared.
+The GRs give no moderate/severe class. Greater Mumbai and Mumbai Suburban are excluded (fully urban; no taluka-level declaration). The table has 355 talukas from the LGD boundary layer; 45 were not declared.
