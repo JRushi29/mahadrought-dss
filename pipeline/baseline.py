@@ -17,6 +17,7 @@ Village values are area-weighted means at 250 m (coarse grids are sampled at 250
 so a village gets the share of each coarse pixel it covers).
 """
 import argparse
+import time
 from datetime import date, timedelta
 
 import ee
@@ -85,18 +86,27 @@ def to_ee(villages):
     return ee.FeatureCollection(v[["unit_id", "geometry"]].__geo_interface__)
 
 
+def compute(fc, tries=6):
+    """computeFeatures with back-off when Earth Engine reports too many concurrent requests."""
+    for i in range(tries):
+        try:
+            return ee.data.computeFeatures({"expression": fc, "fileFormat": "PANDAS_DATAFRAME"})
+        except ee.EEException as e:
+            if "concurrent" not in str(e) and "Too many" not in str(e) or i == tries - 1:
+                raise
+            time.sleep(10 * 2 ** i)
+
+
 def run(villages, year):
     fc = to_ee(villages)
-
-    def reduce(start_end):
-        img = period_image(*start_end)
-        return img.reduceRegions(fc, ee.Reducer.mean(), SCALE).map(
-            lambda f: f.set({"period_start": img.get("period_start")}).setGeometry(None))
-
-    tables = [reduce(p) for p in periods(year)]
-    merged = ee.FeatureCollection(tables).flatten()
-    df = ee.data.computeFeatures({"expression": merged, "fileFormat": "PANDAS_DATAFRAME"})
-    return df.drop(columns=[c for c in ["geo"] if c in df.columns])
+    out = []
+    for start, end in periods(year):  # one period per request keeps Earth Engine within its concurrency limit
+        img = period_image(start, end)
+        table = img.reduceRegions(fc, ee.Reducer.mean(), SCALE).map(lambda f: f.setGeometry(None))
+        df = compute(table)
+        df["period_start"] = str(start)
+        out.append(df.drop(columns=[c for c in ["geo"] if c in df.columns]))
+    return pd.concat(out, ignore_index=True)
 
 
 def main():
