@@ -1,0 +1,54 @@
+name: Baseline test (Step 3)
+
+on:
+  workflow_dispatch:
+    inputs:
+      taluka:
+        description: "Taluka LGD code (4248 = Mohol)"
+        default: "4248"
+      year:
+        description: "Year"
+        default: "2024"
+
+permissions:
+  contents: write   # to publish the test table as a pre-release
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Get village boundaries
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download boundaries-v1 -p villages.parquet -D pipeline
+      - name: Build baseline for one taluka and year
+        working-directory: pipeline
+        env:
+          EE_SERVICE_ACCOUNT_KEY: ${{ secrets.EE_SERVICE_ACCOUNT_KEY }}
+          EE_PROJECT: ${{ vars.EE_PROJECT }}
+        run: |
+          START=$(date +%s)
+          python baseline.py --year ${{ inputs.year }} --taluka ${{ inputs.taluka }}
+          echo "Build time: $(( $(date +%s) - START )) s" | tee -a $GITHUB_STEP_SUMMARY
+      - name: Verify
+        working-directory: pipeline
+        env:
+          EE_SERVICE_ACCOUNT_KEY: ${{ secrets.EE_SERVICE_ACCOUNT_KEY }}
+          EE_PROJECT: ${{ vars.EE_PROJECT }}
+        run: python verify_baseline.py --table baseline_${{ inputs.taluka }}_${{ inputs.year }}.parquet
+      - name: Publish test table
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          F=pipeline/baseline_${{ inputs.taluka }}_${{ inputs.year }}.parquet
+          [ -f "$F" ] || exit 0
+          gh release view baseline-test >/dev/null 2>&1 || gh release create baseline-test --prerelease --title "Baseline test tables" --notes "Step 3 test outputs (not final)."
+          gh release upload baseline-test "$F" --clobber
