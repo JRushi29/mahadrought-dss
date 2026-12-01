@@ -1,0 +1,99 @@
+name: Build baseline (Step 3)
+
+on:
+  workflow_dispatch:
+    inputs:
+      first_year:
+        description: "First year"
+        default: "2001"
+      last_year:
+        description: "Last year"
+        default: "2025"
+      release:
+        description: "Release tag to publish to"
+        default: "baseline-v1"
+
+permissions:
+  contents: write
+
+jobs:
+  setup:
+    runs-on: ubuntu-latest
+    outputs:
+      years: ${{ steps.y.outputs.years }}
+    steps:
+      - id: y
+        run: echo "years=$(python3 -c "import json;print(json.dumps(list(range(${{ inputs.first_year }}, ${{ inputs.last_year }}+1))))")" >> $GITHUB_OUTPUT
+      - name: Create release if needed
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh release view ${{ inputs.release }} >/dev/null 2>&1 || gh release create ${{ inputs.release }} --title "Baseline ${{ inputs.release }}" --notes "Per-village 8-day history for Solapur (Step 3). Building..."
+
+  year:
+    needs: setup
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      max-parallel: 4   # stays within Earth Engine's concurrent-request limit
+      matrix:
+        year: ${{ fromJson(needs.setup.outputs.years) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Get village boundaries
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download boundaries-v1 -p villages.parquet -D pipeline
+      - name: Build year ${{ matrix.year }}
+        working-directory: pipeline
+        env:
+          EE_SERVICE_ACCOUNT_KEY: ${{ secrets.EE_SERVICE_ACCOUNT_KEY }}
+          EE_PROJECT: ${{ vars.EE_PROJECT }}
+        run: |
+          START=$(date +%s)
+          python baseline.py --year ${{ matrix.year }} --out baseline_${{ matrix.year }}.parquet
+          echo "Year ${{ matrix.year }}: $(( $(date +%s) - START )) s" | tee -a $GITHUB_STEP_SUMMARY
+      - name: Upload year table
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload ${{ inputs.release }} pipeline/baseline_${{ matrix.year }}.parquet --clobber
+
+  combine:
+    needs: year
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Download year tables and boundaries
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download ${{ inputs.release }} -p 'baseline_[0-9]*.parquet' -D pipeline/years
+          gh release download boundaries-v1 -p villages.parquet -D pipeline
+      - name: Combine
+        working-directory: pipeline
+        run: python -c "import pandas as pd, glob; pd.concat([pd.read_parquet(f) for f in sorted(glob.glob('years/baseline_*.parquet'))], ignore_index=True).to_parquet('baseline_all.parquet'); print('combined')"
+      - name: Verify
+        working-directory: pipeline
+        env:
+          EE_SERVICE_ACCOUNT_KEY: ${{ secrets.EE_SERVICE_ACCOUNT_KEY }}
+          EE_PROJECT: ${{ vars.EE_PROJECT }}
+        run: python verify_baseline.py --table baseline_all.parquet
+      - name: Publish combined table
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release upload ${{ inputs.release }} pipeline/baseline_all.parquet --clobber
+          gh release edit ${{ inputs.release }} --notes "Per-village 8-day history for Solapur, ${{ inputs.first_year }}-${{ inputs.last_year }} (Step 3). baseline_all.parquet = all years; baseline_YYYY.parquet = one year. Checks passed in run ${{ github.run_id }}."

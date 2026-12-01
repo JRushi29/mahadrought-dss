@@ -50,9 +50,15 @@ def main():
     if df.rain_mm.isna().any():
         failed.append("rainfall has gaps")
 
-    annual = df.groupby("unit_id").rain_mm.sum()
-    lines.append(f"Annual rainfall across villages: min {annual.min():.0f}, median {annual.median():.0f}, max {annual.max():.0f} mm")
-    if not (200 < annual.median() < 1500):
+    df["year"] = df.period_start.str[:4]
+    years = sorted(df.year.unique())
+    per_year = df.groupby("year").agg(villages=("unit_id", "nunique"), periods=("period_start", "nunique"))
+    if (per_year.villages != n_v).any() or (per_year.periods != 46).any():
+        failed.append("some years incomplete")
+    annual = df.groupby(["year", "unit_id"]).rain_mm.sum().groupby("year").median()
+    lines.append(f"Years: {years[0]}-{years[-1]} ({len(years)}); each complete: {not ((per_year.villages != n_v).any() or (per_year.periods != 46).any())}")
+    lines.append("Median village annual rainfall (mm): " + ", ".join(f"{y} {v:.0f}" for y, v in annual.items()))
+    if not annual.between(200, 1500).all():
         failed.append("annual rainfall implausible for the Deccan plateau")
 
     sample = df.sample(10, random_state=1)
@@ -68,8 +74,8 @@ def main():
         lines.append(f"| {r.unit_id} | {r.period_start} | {r.rain_mm:.1f} | {x['rain_mm']:.1f} | {r.t2m_c:.2f} | {x['t2m_c']:.2f} |")
 
     # Taluka-mean series for a quick look
-    s = df.groupby("period_start")[["rain_mm", "ndvi_crop", "sm_rootzone"]].mean().round(3)
-    lines.append("\nTaluka mean by period (rain mm, NDVI on cropland, root-zone soil moisture):")
+    s = df[df.year == years[-1]].groupby("period_start")[["rain_mm", "ndvi_crop", "sm_rootzone"]].mean().round(3)
+    lines.append(f"\nArea mean by period, {years[-1]} (rain mm, NDVI on cropland, root-zone soil moisture):")
     lines.append(s.to_string())
     chart = ("\n```mermaid\nxychart-beta\n  title \"Mean rainfall per 8-day period (mm)\"\n"
              f"  x-axis [{', '.join(p[5:] for p in s.index)}]\n  bar [{', '.join(f'{x:.0f}' for x in s.rain_mm)}]\n```\n")
