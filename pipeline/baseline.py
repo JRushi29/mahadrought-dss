@@ -8,7 +8,8 @@ Usage: python baseline.py --year 2024 [--taluka 4248] [--villages villages.parqu
   rain_mm       CHIRPS v3 (ERA5-partitioned, DAILY_RNL) total rainfall
   ndvi_crop     MODIS Terra+Aqua NDVI, mean over cropland pixels (ESA WorldCover class 40), good-quality only
   lst_c         MODIS daytime land surface temperature, deg C, good-quality only
-  et_mm, pet_mm MODIS gap-filled ET and PET for the 8-day composite
+  et_mm, pet_mm MODIS gap-filled ET and PET for the 8-day composite (released yearly)
+  et8_mm        MODIS 8-day ET (MOD16A2, a few weeks behind) for the current season
   sm_surface, sm_rootzone  SMAP L4 soil moisture (m3/m3), from 31 Mar 2015
   t2m_c         ERA5-Land mean 2 m air temperature
   pev_mm        ERA5-Land potential evaporation total (positive mm)
@@ -45,7 +46,7 @@ def safe(col, fn, names):
     return ee.Image(ee.Algorithms.If(col.size().gt(0), fn(col).rename(names), masked(names)))
 
 
-NAMES = ["rain_mm", "ndvi_crop", "lst_c", "et_mm", "pet_mm", "sm_surface", "sm_rootzone", "t2m_c", "pev_mm"]
+NAMES = ["rain_mm", "ndvi_crop", "lst_c", "et_mm", "pet_mm", "et8_mm", "sm_surface", "sm_rootzone", "t2m_c", "pev_mm"]
 
 
 def period_image(start, end):
@@ -69,6 +70,8 @@ def period_image(start, end):
 
     et = safe(ee.ImageCollection("MODIS/061/MOD16A2GF").filterDate(s, e).select(["ET", "PET"]),
               lambda c: c.mean().multiply(0.1), ["et_mm", "pet_mm"])
+    et8 = safe(ee.ImageCollection("MODIS/061/MOD16A2").filterDate(s, e).select("ET"),
+               lambda c: c.mean().multiply(0.1), ["et8_mm"])
 
     sm = safe(ee.ImageCollection("NASA/SMAP/SPL4SMGP/008").filterDate(s, e).select(["sm_surface", "sm_rootzone"]),
               lambda c: c.mean(), ["sm_surface", "sm_rootzone"])
@@ -77,7 +80,7 @@ def period_image(start, end):
     t2m = safe(era.select("temperature_2m"), lambda c: c.mean().subtract(273.15), ["t2m_c"])
     pev = safe(era.select("potential_evaporation_sum"), lambda c: c.sum().multiply(-1000), ["pev_mm"])
 
-    img = ee.Image.cat([rain, ndvi, lst, et, sm, t2m, pev]).select(NAMES)
+    img = ee.Image.cat([rain, ndvi, lst, et, et8, sm, t2m, pev]).select(NAMES)
     return img.set({"period_start": str(start), "period_end": str(end)})
 
 

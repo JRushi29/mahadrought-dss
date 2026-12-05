@@ -74,6 +74,10 @@ def main():
         lines.append(f"| {r.unit_id} | {r.period_start} | {r.rain_mm:.1f} | {x['rain_mm']:.1f} | {r.t2m_c:.2f} | {x['t2m_c']:.2f} |")
 
     # Taluka-mean series for a quick look
+    both = df[["et_mm", "et8_mm"]].dropna() if "et8_mm" in df else None
+    if both is not None and len(both):
+        lines.append(f"8-day ET vs gap-filled ET: r = {both.et_mm.corr(both.et8_mm):.3f}, "
+                     f"et8 range {df.et8_mm.min():.1f}-{df.et8_mm.max():.1f} mm, missing {df.et8_mm.isna().mean()*100:.1f}% (reported, not a pass/fail check)")
     s = df[df.year == years[-1]].groupby("period_start")[["rain_mm", "ndvi_crop", "sm_rootzone"]].mean().round(3)
     lines.append(f"\nArea mean by period, {years[-1]} (rain mm, NDVI on cropland, root-zone soil moisture):")
     lines.append(s.to_string())
