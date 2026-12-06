@@ -1,0 +1,59 @@
+name: Indicators (Step 4)
+
+on:
+  workflow_dispatch:
+    inputs:
+      year:
+        default: "2026"
+      cutoffs:
+        description: "MM-DD cut-off dates, space separated"
+        default: "07-31 08-31 09-25 09-30 10-15"
+      units:
+        type: choice
+        options: [talukas_mh, villages]
+        default: talukas_mh
+
+permissions:
+  contents: write
+
+jobs:
+  indicators:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      BASE: ${{ inputs.units == 'talukas_mh' && 'baseline-mh-v1' || 'baseline-v1' }}
+      U: ${{ inputs.units }}
+      Y: ${{ inputs.year }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Get inputs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        working-directory: pipeline
+        run: |
+          gh release download boundaries-v1 -p $U.parquet
+          gh release download $BASE -p baseline_all.parquet -p rain_weekly.parquet
+          gh release download season-$Y -p "season_${U}_${Y}_*.parquet" || echo "no season files: historical year"
+      - name: Compute
+        working-directory: pipeline
+        run: |
+          W="rain_weekly.parquet $(ls season_${U}_${Y}_weekly.parquet 2>/dev/null)"
+          E="baseline_all.parquet $(ls season_${U}_${Y}_8day.parquet 2>/dev/null)"
+          for c in ${{ inputs.cutoffs }}; do
+            python indicators.py --year $Y --cutoff $c --units $U.parquet --weekly $W --eightday $E --out ind_${U}_${Y}_${c/-/}.parquet
+          done
+      - name: Compare with 2026 declarations
+        if: inputs.units == 'talukas_mh' && inputs.year == '2026'
+        working-directory: pipeline
+        run: python validate_declarations.py --indicators ind_${U}_${Y}_*.parquet --out cmp_${Y}
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view indicators-$Y >/dev/null 2>&1 || gh release create indicators-$Y --prerelease --title "Indicators $Y" --notes "Drought Manual Trigger 1 and provisional Trigger 2 per unit at each cut-off (Step 4)."
+          gh release upload indicators-$Y pipeline/ind_${U}_${Y}_*.parquet $(ls pipeline/cmp_${Y}_*.csv 2>/dev/null) --clobber
