@@ -78,7 +78,7 @@ jobs:
           EE_PROJECT: ${{ vars.EE_PROJECT }}
         run: |
           START=$(date +%s)
-          python baseline.py --year ${{ matrix.year }} --villages ${{ inputs.units }}.parquet --out baseline_${{ matrix.year }}.parquet
+          python baseline.py --year ${{ matrix.year }} --villages ${{ inputs.units }}.parquet --simplify ${{ inputs.units == 'talukas_mh' && '0.0005' || '0.0002' }} --out baseline_${{ matrix.year }}.parquet
           echo "Year ${{ matrix.year }}: $(( $(date +%s) - START )) s" | tee -a $GITHUB_STEP_SUMMARY
       - name: Upload year table
         env:
@@ -111,7 +111,7 @@ jobs:
         env:
           EE_SERVICE_ACCOUNT_KEY: ${{ secrets.EE_SERVICE_ACCOUNT_KEY }}
           EE_PROJECT: ${{ vars.EE_PROJECT }}
-        run: python verify_baseline.py --table baseline_all.parquet --villages ${{ inputs.units }}.parquet
+        run: python verify_baseline.py --table baseline_all.parquet --villages ${{ inputs.units }}.parquet --simplify ${{ inputs.units == 'talukas_mh' && '0.0005' || '0.0002' }}
       - name: Publish combined table
         env:
           GH_TOKEN: ${{ github.token }}

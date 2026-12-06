@@ -84,9 +84,9 @@ def period_image(start, end):
     return img.set({"period_start": str(start), "period_end": str(end)})
 
 
-def to_ee(villages):
+def to_ee(villages, tol=0.0002):
     v = villages.to_crs("EPSG:4326").copy()
-    v["geometry"] = v.geometry.simplify(0.0002, preserve_topology=True)  # ~20 m, keeps request small
+    v["geometry"] = v.geometry.simplify(tol, preserve_topology=True)  # ~20 m default; keeps the request under 10 MB
     return ee.FeatureCollection(v[["unit_id", "geometry"]].__geo_interface__)
 
 
@@ -101,8 +101,8 @@ def compute(fc, tries=6):
             time.sleep(10 * 2 ** i)
 
 
-def run(villages, year):
-    fc = to_ee(villages)
+def run(villages, year, tol=0.0002):
+    fc = to_ee(villages, tol)
     out = []
     for start, end in periods(year):  # one period per request keeps Earth Engine within its concurrency limit
         img = period_image(start, end)
@@ -119,13 +119,14 @@ def main():
     ap.add_argument("--taluka", type=int)
     ap.add_argument("--villages", default="villages.parquet")
     ap.add_argument("--out", default=None)
+    ap.add_argument("--simplify", type=float, default=0.0002, help="degrees; state talukas need 0.0005")
     a = ap.parse_args()
 
     init_ee()
     v = gpd.read_parquet(a.villages)
     if a.taluka:
         v = v[v.taluka_lgd == a.taluka]
-    df = run(v, a.year)
+    df = run(v, a.year, a.simplify)
     out = a.out or f"baseline_{a.taluka or 'all'}_{a.year}.parquet"
     df.to_parquet(out)
     print(f"{len(v)} villages x {len(periods(a.year))} periods -> {len(df)} rows written to {out}")

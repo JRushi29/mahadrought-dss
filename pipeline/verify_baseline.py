@@ -33,6 +33,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--table", required=True)
     ap.add_argument("--villages", default="villages.parquet")
+    ap.add_argument("--simplify", type=float, default=0.0002, help="same value the table was built with")
     a = ap.parse_args()
     init_ee()
 
@@ -66,7 +67,7 @@ def main():
     lines.append("|---|---|---|---|---|---|")
     for _, r in sample.iterrows():
         end = str(dict((str(a), b) for a, b in periods(int(r.period_start[:4])))[r.period_start])
-        geom = v.loc[r.unit_id].geometry.simplify(0.0002, preserve_topology=True).__geo_interface__
+        geom = v.loc[r.unit_id].geometry.simplify(a.simplify, preserve_topology=True).__geo_interface__
         x = recompute(geom, r.period_start, end)
         ok = abs(x["rain_mm"] - r.rain_mm) <= max(0.5, 0.02 * abs(r.rain_mm)) and abs(x["t2m_c"] - r.t2m_c) <= 0.2
         if not ok:
