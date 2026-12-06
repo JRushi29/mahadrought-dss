@@ -1,0 +1,55 @@
+name: Season data (Step 4)
+
+# Builds the current year's 8-day and weekly tables for the indicator engine.
+# Periods after the latest CHIRPS / MODIS image are empty or partial; indicators only use complete weeks
+# before the chosen cut-off, and the log prints each source's latest date.
+
+on:
+  workflow_dispatch:
+    inputs:
+      year:
+        default: "2026"
+      units:
+        type: choice
+        options: [villages, talukas_mh]
+        default: talukas_mh
+
+permissions:
+  contents: write
+
+jobs:
+  season:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Get units
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download boundaries-v1 -p ${{ inputs.units }}.parquet -D pipeline
+      - name: Build
+        working-directory: pipeline
+        env:
+          EE_SERVICE_ACCOUNT_KEY: ${{ secrets.EE_SERVICE_ACCOUNT_KEY }}
+          EE_PROJECT: ${{ vars.EE_PROJECT }}
+        run: |
+          TOL=${{ inputs.units == 'talukas_mh' && '0.0005' || '0.0002' }}
+          python -c "
+          import ee; from ee_auth import init_ee; init_ee()
+          for a in ['UCSB-CHC/CHIRPS/V3/DAILY_RNL','MODIS/061/MOD13Q1','MODIS/061/MOD11A2','MODIS/061/MOD16A2']:
+              d = ee.Date(ee.ImageCollection(a).aggregate_max('system:time_start')).format('YYYY-MM-dd').getInfo()
+              print(f'latest {a}: {d}')
+          " | tee -a $GITHUB_STEP_SUMMARY
+          python baseline.py --year ${{ inputs.year }} --villages ${{ inputs.units }}.parquet --simplify $TOL --out season_${{ inputs.units }}_${{ inputs.year }}_8day.parquet
+          python rain_weekly.py --first ${{ inputs.year }} --last ${{ inputs.year }} --units ${{ inputs.units }}.parquet --simplify $TOL --out season_${{ inputs.units }}_${{ inputs.year }}_weekly.parquet
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view season-${{ inputs.year }} >/dev/null 2>&1 || gh release create season-${{ inputs.year }} --prerelease --title "Season ${{ inputs.year }}" --notes "Current-season 8-day and weekly tables; periods after each source's latest image are empty or partial."
+          gh release upload season-${{ inputs.year }} pipeline/season_${{ inputs.units }}_${{ inputs.year }}_*.parquet --clobber
