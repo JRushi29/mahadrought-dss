@@ -1,0 +1,35 @@
+name: Rainfed mask review (Step 4)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  mask:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Get boundaries
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download boundaries-v1 -p talukas.parquet -p talukas_mh.parquet -D pipeline
+      - name: Build and summarise mask
+        working-directory: pipeline
+        env:
+          EE_SERVICE_ACCOUNT_KEY: ${{ secrets.EE_SERVICE_ACCOUNT_KEY }}
+          EE_PROJECT: ${{ vars.EE_PROJECT }}
+        run: python rainfed_mask.py | tee -a $GITHUB_STEP_SUMMARY
+      - name: Publish for review
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view step4-review >/dev/null 2>&1 || gh release create step4-review --prerelease --title "Step 4 review files" --notes "Files for review with the user before they are used."
+          gh release upload step4-review pipeline/rainfed_mask_solapur.png pipeline/rainfed_mask_stats.csv --clobber
