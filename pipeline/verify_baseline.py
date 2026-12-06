@@ -79,6 +79,9 @@ def main():
     if both is not None and len(both):
         lines.append(f"8-day ET vs gap-filled ET: r = {both.et_mm.corr(both.et8_mm):.3f}, "
                      f"et8 range {df.et8_mm.min():.1f}-{df.et8_mm.max():.1f} mm, missing {df.et8_mm.isna().mean()*100:.1f}% (reported, not a pass/fail check)")
+    if "pet8_mm" in df and df[["pet_mm", "pet8_mm"]].dropna().shape[0]:
+        p2 = df[["pet_mm", "pet8_mm"]].dropna()
+        lines.append(f"8-day PET vs gap-filled PET: r = {p2.pet_mm.corr(p2.pet8_mm):.3f} (reported, not a pass/fail check)")
     s = df[df.year == years[-1]].groupby("period_start")[["rain_mm", "ndvi_crop", "sm_rootzone"]].mean().round(3)
     lines.append(f"\nArea mean by period, {years[-1]} (rain mm, NDVI on cropland, root-zone soil moisture):")
     lines.append(s.to_string())

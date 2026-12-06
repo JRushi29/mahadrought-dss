@@ -10,7 +10,7 @@ datasets:
   # Weather and evapotranspiration
   - {id: ECMWF/ERA5_LAND/DAILY_AGGR, use: "Temperature, radiation, wind, humidity for PET/SPEI", bands: [temperature_2m, total_evaporation_sum, potential_evaporation_sum], live: true, max_age_days: 30}
   - {id: MODIS/061/MOD16A2GF, use: "ET anomaly", bands: [ET, PET], live: true, max_age_days: 400}
-  - {id: MODIS/061/MOD16A2, use: "current-season ET", bands: [ET], live: true, max_age_days: 60}
+  - {id: MODIS/061/MOD16A2, use: "current-season ET and PET", bands: [ET, PET], live: true, max_age_days: 60}
   # Vegetation and temperature
   - {id: MODIS/061/MOD13Q1, use: "NDVI/EVI, VCI (Terra)", bands: [NDVI, EVI, SummaryQA], live: true, max_age_days: 45}
   - {id: MODIS/061/MYD13Q1, use: "NDVI/EVI, VCI (Aqua)", bands: [NDVI, EVI, SummaryQA], live: true, max_age_days: 45}
