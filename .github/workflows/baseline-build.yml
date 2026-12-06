@@ -12,6 +12,11 @@ on:
       release:
         description: "Release tag to publish to"
         default: "baseline-v1"
+      units:
+        description: "Units to sample"
+        type: choice
+        options: [villages, talukas_mh]
+        default: villages
 
 permissions:
   contents: write
@@ -24,6 +29,22 @@ jobs:
     steps:
       - id: y
         run: echo "years=$(python3 -c "import json;print(json.dumps(list(range(${{ inputs.first_year }}, ${{ inputs.last_year }}+1))))")" >> $GITHUB_OUTPUT
+      - uses: actions/checkout@v4
+        if: inputs.units == 'talukas_mh'
+      - uses: actions/setup-python@v5
+        if: inputs.units == 'talukas_mh'
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Build state taluka layer
+        if: inputs.units == 'talukas_mh'
+        working-directory: pipeline
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          pip install -q -r ../requirements.txt
+          python talukas_state.py
+          gh release upload boundaries-v1 outputs/boundaries/talukas_mh.parquet --clobber
       - name: Create release if needed
         env:
           GH_TOKEN: ${{ github.token }}
@@ -49,7 +70,7 @@ jobs:
       - name: Get village boundaries
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release download boundaries-v1 -p villages.parquet -D pipeline
+        run: gh release download boundaries-v1 -p ${{ inputs.units }}.parquet -D pipeline
       - name: Build year ${{ matrix.year }}
         working-directory: pipeline
         env:
@@ -57,7 +78,7 @@ jobs:
           EE_PROJECT: ${{ vars.EE_PROJECT }}
         run: |
           START=$(date +%s)
-          python baseline.py --year ${{ matrix.year }} --out baseline_${{ matrix.year }}.parquet
+          python baseline.py --year ${{ matrix.year }} --villages ${{ inputs.units }}.parquet --out baseline_${{ matrix.year }}.parquet
           echo "Year ${{ matrix.year }}: $(( $(date +%s) - START )) s" | tee -a $GITHUB_STEP_SUMMARY
       - name: Upload year table
         env:
@@ -81,7 +102,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release download ${{ inputs.release }} -p 'baseline_[0-9][0-9][0-9][0-9].parquet' -D pipeline/years
-          gh release download boundaries-v1 -p villages.parquet -D pipeline
+          gh release download boundaries-v1 -p ${{ inputs.units }}.parquet -D pipeline
       - name: Combine
         working-directory: pipeline
         run: python -c "import pandas as pd, glob; pd.concat([pd.read_parquet(f) for f in sorted(glob.glob('years/baseline_[0-9][0-9][0-9][0-9].parquet'))], ignore_index=True).to_parquet('baseline_all.parquet'); print('combined')"
@@ -90,7 +111,7 @@ jobs:
         env:
           EE_SERVICE_ACCOUNT_KEY: ${{ secrets.EE_SERVICE_ACCOUNT_KEY }}
           EE_PROJECT: ${{ vars.EE_PROJECT }}
-        run: python verify_baseline.py --table baseline_all.parquet
+        run: python verify_baseline.py --table baseline_all.parquet --villages ${{ inputs.units }}.parquet
       - name: Publish combined table
         env:
           GH_TOKEN: ${{ github.token }}
