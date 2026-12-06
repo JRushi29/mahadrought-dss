@@ -1,0 +1,61 @@
+name: Rainfed NDVI (Step 4)
+
+on:
+  workflow_dispatch:
+    inputs:
+      first_year:
+        default: "2001"
+      last_year:
+        default: "2026"
+      units:
+        type: choice
+        options: [villages, talukas_mh]
+        default: villages
+
+permissions:
+  contents: write
+
+jobs:
+  ndvi:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    env:
+      U: ${{ inputs.units }}
+      BASE: ${{ inputs.units == 'talukas_mh' && 'baseline-mh-v1' || 'baseline-v1' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Get units
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download boundaries-v1 -p $U.parquet -D pipeline
+      - name: Build
+        working-directory: pipeline
+        env:
+          EE_SERVICE_ACCOUNT_KEY: ${{ secrets.EE_SERVICE_ACCOUNT_KEY }}
+          EE_PROJECT: ${{ vars.EE_PROJECT }}
+        run: python ndvi_rainfed.py --first ${{ inputs.first_year }} --last ${{ inputs.last_year }} --units $U.parquet --simplify ${{ inputs.units == 'talukas_mh' && '0.0005' || '0.0002' }} --out ndvi_rainfed.parquet | tee -a $GITHUB_STEP_SUMMARY
+      - name: Check
+        working-directory: pipeline
+        run: |
+          python - <<'PY'
+          import os, sys
+          import pandas as pd, geopandas as gpd
+          d = pd.read_parquet("ndvi_rainfed.parquet"); n = gpd.read_parquet("${{ inputs.units }}.parquet").unit_id.nunique()
+          d["y"] = d.period_start.str[:4]
+          per = d.groupby("y").unit_id.nunique()
+          has = d.groupby("unit_id").ndvi_rainfed.apply(lambda s: s.notna().any())
+          v = d.ndvi_rainfed.dropna()
+          msg = (f"units {n}; years {per.index.min()}-{per.index.max()}; every year has all units: {bool((per == n).all())}; "
+                 f"units with rainfed cropland: {int(has.sum())}; NDVI range {v.min():.2f} to {v.max():.2f}")
+          print(msg); open(os.environ["GITHUB_STEP_SUMMARY"], "a").write(msg + "\n")
+          if not (per == n).all() or v.min() < -0.2 or v.max() > 1: sys.exit("check failed")
+          PY
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload $BASE pipeline/ndvi_rainfed.parquet --clobber

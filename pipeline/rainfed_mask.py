@@ -1,6 +1,7 @@
-"""Step 4: rainfed cropland mask for the vegetation group (agreed with the user, pending review of the result).
+"""Step 4: rainfed cropland mask for the vegetation group.
 
-Rainfed = ESA WorldCover 2021 cropland whose median dry-season MODIS NDVI over 2016-2025 is below THRESHOLD.
+Rainfed = ESA WorldCover 2021 cropland whose median Mar-Apr MODIS NDVI over 2016-2025 is below 0.35
+(agreed with the user on 2026-12-06: 75% of Maharashtra cropland rainfed vs ~82% in official statistics).
 Irrigated summer crops and perennial crops (sugarcane, orchards) stay green in the dry season; rainfed land is bare.
 Review run: prints the rainfed share of cropland per Solapur taluka and for the state for each window and
 threshold (Maharashtra's irrigated share was 17.9% in 2010 per the Economic Survey, i.e. ~82% rainfed).
@@ -9,10 +10,10 @@ import ee
 import geopandas as gpd
 import pandas as pd
 
-THRESHOLD = 0.30
+THRESHOLD = 0.35
 
 
-def dry_season_ndvi(months=(1, 4)):
+def dry_season_ndvi(months=(3, 4)):
     def qa(img):
         return img.select("NDVI").multiply(0.0001).updateMask(img.select("SummaryQA").lte(1))
     col = ee.ImageCollection("MODIS/061/MOD13Q1").merge(ee.ImageCollection("MODIS/061/MYD13Q1")) \
@@ -24,7 +25,7 @@ def cropland():
     return ee.Image("ESA/WorldCover/v200/2021").select("Map").eq(40)
 
 
-def rainfed_mask(threshold=THRESHOLD, months=(1, 4)):
+def rainfed_mask(threshold=THRESHOLD, months=(3, 4)):
     return cropland().And(dry_season_ndvi(months).lt(threshold))
 
 
