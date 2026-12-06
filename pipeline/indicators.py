@@ -17,13 +17,14 @@ so moderate needs both groups moderate or worse, and severe needs both severe.
 Definitions used here (documented, not from the Manual):
   season = IMD weeks 22 to the last complete week before the cut-off (week 22 starts 28 May, 27 May in leap years)
   rainfall normal and SPI fit = 1991-2020; SPI = gamma fit (loc 0) of season-to-date rainfall
-  NDVI, LST: mean of the 8-day periods in the 32 days before the cut-off
+  NDVI, LST: mean of the 8-day periods in the 32 days before the cut-off; NDVI over rainfed cropland
+      (ndvi_rainfed.py, agreed with the user) where the unit has any, else all cropland (ndvi_source says which)
   NDVI normal = the unit's linear trend over 2001-2025 (assessed year left out) at the assessed year, because
       cropland NDVI rises ~0.075/decade (irrigation); VCI = position of the detrended value between the
       detrended min and max (agreed with the user). TCI uses LST min/max over 2001-2025 (no trend removed).
   MAI = season-to-date AET / PET x 100 from MODIS (gap-filled product to 2025, 8-day product after)
 
-Usage: python indicators.py --year 2026 --cutoff 09-30 --units talukas_mh.parquet \
+Usage: python indicators.py --year 2026 --cutoff 09-30 --units talukas_mh.parquet --ndvi ndvi_rainfed.parquet \
          --weekly rain_weekly.parquet [more.parquet] --eightday baseline_all.parquet [more.parquet] --out ind.parquet
 """
 import argparse
@@ -139,9 +140,10 @@ def compute(units, weekly, eight, year, cutoff):
             c = cut.replace(year=y)
             return ue[(ue.year == y) & (ue.start >= c - timedelta(days=32)) & (ue.start + timedelta(days=8) <= c + timedelta(days=1))]
 
-        ndvi_y = {y: window(y).ndvi_crop.mean() for y in SAT_YEARS if y != year}
+        col = "ndvi_rainfed" if "ndvi_rainfed" in ue and ue.ndvi_rainfed.notna().any() else "ndvi_crop"
+        ndvi_y = {y: window(y)[col].mean() for y in SAT_YEARS if y != year}
         lst_y = {y: window(y).lst_c.mean() for y in SAT_YEARS}
-        nd, ls = window(year).ndvi_crop.mean(), window(year).lst_c.mean()
+        nd, ls = window(year)[col].mean(), window(year).lst_c.mean()
         yrs = np.array([y for y, v in ndvi_y.items() if np.isfinite(v)])
         vals = np.array([ndvi_y[y] for y in yrs])
         slope, icept = np.polyfit(yrs, vals, 1)
@@ -167,6 +169,7 @@ def compute(units, weekly, eight, year, cutoff):
             "unit_id": u.unit_id, "year": year, "cutoff": str(cut), "weeks": f"{weeks[0]}-{weeks[-1]}",
             "rain_mm": round(total, 1), "normal_mm": round(normal, 1), "dev_pct": round(dev, 1), "rain_class": rain_class(dev),
             "spi": round(s, 2), "dry_spell_weeks": dry_weeks, "dry_spell": dry, "trigger1": trigger1(dev, s, dry),
+            "ndvi_source": "rainfed cropland" if col == "ndvi_rainfed" else "all cropland",
             "ndvi": round(nd, 3), "ndvi_trend": round(trend, 3), "ndvi_dev_pct": round(ndvi_dev, 1), "vci": round(vci, 1), "rs_class": rs,
             "tci": round(tci, 1), "vhi": round(0.5 * vci + 0.5 * tci, 1),
             "mai": round(mai, 1), "mai_pct": round(mai_pct, 1), "sm_class": sm,
@@ -183,6 +186,7 @@ def main():
     ap.add_argument("--district", type=int, default=496, help="used when units carry no dist_lgd (villages)")
     ap.add_argument("--weekly", nargs="+", required=True)
     ap.add_argument("--eightday", nargs="+", required=True)
+    ap.add_argument("--ndvi", help="rainfed NDVI table (ndvi_rainfed.py)")
     ap.add_argument("--out", required=True)
     a = ap.parse_args()
 
@@ -191,6 +195,8 @@ def main():
         units["dist_lgd"] = a.district
     weekly = pd.concat([pd.read_parquet(f) for f in a.weekly], ignore_index=True)
     eight = pd.concat([pd.read_parquet(f) for f in a.eightday], ignore_index=True)
+    if a.ndvi:
+        eight = eight.merge(pd.read_parquet(a.ndvi), on=["unit_id", "period_start"], how="left")
     df = compute(units, weekly, eight, a.year, a.cutoff)
     df.to_parquet(a.out)
     print(f"{len(df)} units; Trigger 1: {int(df.trigger1.sum())}; Trigger 2 (provisional): "

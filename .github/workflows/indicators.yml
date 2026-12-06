@@ -37,7 +37,7 @@ jobs:
         working-directory: pipeline
         run: |
           gh release download boundaries-v1 -p $U.parquet
-          gh release download $BASE -p baseline_all.parquet -p rain_weekly.parquet
+          gh release download $BASE -p baseline_all.parquet -p rain_weekly.parquet -p ndvi_rainfed.parquet
           gh release download season-$Y -p "season_${U}_${Y}_*.parquet" || echo "no season files: historical year"
       - name: Compute
         working-directory: pipeline
@@ -45,7 +45,7 @@ jobs:
           W="rain_weekly.parquet $(ls season_${U}_${Y}_weekly.parquet 2>/dev/null)"
           E="baseline_all.parquet $(ls season_${U}_${Y}_8day.parquet 2>/dev/null)"
           for c in ${{ inputs.cutoffs }}; do
-            python indicators.py --year $Y --cutoff $c --units $U.parquet --weekly $W --eightday $E --out ind_${U}_${Y}_${c/-/}.parquet
+            python indicators.py --year $Y --cutoff $c --units $U.parquet --ndvi ndvi_rainfed.parquet --weekly $W --eightday $E --out ind_${U}_${Y}_${c/-/}.parquet
           done
       - name: Compare with 2026 declarations
         if: inputs.units == 'talukas_mh' && inputs.year == '2026'
