@@ -1,0 +1,37 @@
+dist_lgd,district,nearest_station,onset_mm_dd,distance_km
+495,Sindhudurg,Panjim (Goa),06-05,74
+480,Kolhapur,Kolhapur,06-08,31
+493,Sangli,Kolhapur,06-08,64
+492,Ratnagiri,Satara,06-09,71
+494,Satara,Satara,06-09,32
+490,Pune,Pune,06-10,15
+496,Solapur,Baramati,06-10,81
+481,Latur,Udgir,06-11,39
+482,Mumbai,Mumbai,06-11,13
+483,Mumbai Suburban,Mumbai,06-11,5
+488,Osmanabad,Udgir,06-11,109
+491,Raigad,Mumbai,06-11,71
+497,Thane,Mumbai,06-11,60
+665,Palghar,Mumbai,06-11,78
+466,Ahmednagar,Ahmednagar,06-12,15
+469,Aurangabad,Aurangabad,06-13,25
+470,Beed,Parbhani,06-13,96
+477,Hingoli,Parbhani,06-13,59
+479,Jalna,Aurangabad,06-13,56
+485,Nanded,Parbhani,06-13,77
+489,Parbhani,Parbhani,06-13,18
+474,Dhule,Malegaon,06-14,64
+486,Nandurbar,Malegaon,06-14,107
+487,Nashik,Malegaon,06-14,57
+467,Akola,Akola,06-15,21
+468,Amravati,Amravati,06-15,27
+472,Buldhana,Akola,06-15,63
+499,Washim,Akola,06-15,52
+500,Yavatmal,Amravati,06-15,116
+471,Bhandara,Nagpur,06-16,73
+473,Chandrapur,Nagpur,06-16,125
+475,Gadchiroli,Nagpur,06-16,191
+476,Gondia,Nagpur,06-16,122
+484,Nagpur,Nagpur,06-16,8
+498,Wardha,Nagpur,06-16,61
+478,Jalgaon,Jalgaon,06-18,18

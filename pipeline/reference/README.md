@@ -17,3 +17,12 @@
 | `declared_2026` | — | — | Declared in either final GR (310 talukas) |
 
 The GRs give no moderate/severe class. Greater Mumbai and Mumbai Suburban are excluded (fully urban; no taluka-level declaration). The table has 355 talukas from the LGD boundary layer; 45 were not declared.
+
+## onset_normal_imd2020.csv
+
+Normal monsoon onset date per district, used to start the dry-spell count (Drought Manual 2016, 3.2.1 B).
+Each district takes the new normal onset date (1961–2019) of the nearest station in IMD CRS Research
+Report 3/2020, *New Normal Dates of Onset/Progress and Withdrawal of Southwest Monsoon over India*, Table-2
+(https://internal.imd.gov.in/press_release/20200515_pr_804.pdf). Nearest is by distance from the district's
+interior point to approximate station coordinates; `distance_km` shows how far the station is.
+Reviewed with the user on 2026-12-06.
