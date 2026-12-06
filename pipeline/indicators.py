@@ -7,7 +7,9 @@ Thresholds (Manual for Drought Management, DAC&FW, Dec 2016, Chapter 3):
       monsoon onset (pipeline/reference/onset_normal_imd2020.csv)
   Trigger 1, Table 3.10: dry spell -> yes; no dry spell -> yes only if scanty rain or SPI < -1.5
   Remote sensing, 3.2.2: NDVI deviation -20..-30% moderate, < -30% severe (VCI reported alongside)
-  Soil moisture, Table 3.5: MAI 26-50 moderate, 0-25 severe
+  Soil moisture, Table 3.5: MAI 26-50 moderate, 0-25 severe -- NOT used as is: with MODIS AET/PET, MAI is
+      about 45-50 even in wet years. Agreed with the user: rank the season MAI against the unit's own
+      2001-2025 seasons (current year left out); <= 20th percentile moderate, <= 10th severe (USDM D1/D2).
   Severity, Step 2: severe = all selected groups severe; moderate = 2 of 3 moderate or worse
 Provisional: only 2 impact groups (remote sensing, soil moisture) until the Step 5 water-extent group exists,
 so moderate needs both groups moderate or worse, and severe needs both severe.
@@ -51,8 +53,13 @@ def ndvi_class(dev):
     return "severe" if dev < -30 else "moderate" if dev <= -20 else "normal"
 
 
-def mai_class(mai):
-    return "severe" if mai <= 25 else "moderate" if mai <= 50 else "normal"
+def mai_class(pct):
+    return "severe" if pct <= 10 else "moderate" if pct <= 20 else "normal"
+
+
+def percentile(value, history):
+    h = np.array([x for x in history if np.isfinite(x)])
+    return 100 * ((h < value).sum() + 0.5 * (h == value).sum()) / len(h)
 
 
 def spi(value, history):
@@ -138,19 +145,24 @@ def compute(units, weekly, eight, year, cutoff):
         vci = 100 * (nd - nmin) / (nmax - nmin)
         tci = 100 * (lmax - ls) / (lmax - lmin)
 
-        se = ue[(ue.year == year) & (ue.start >= date(year, 6, 1)) & (ue.start + timedelta(days=8) <= cut + timedelta(days=1))]
-        et = se.et_mm.where(se.et_mm.notna(), se.get("et8_mm")).sum()
-        pet = se.pet_mm.where(se.pet_mm.notna(), se.get("pet8_mm")).sum()
-        mai = 100 * et / pet if pet > 0 else np.nan
+        def mai_of(y):
+            c = cut.replace(year=y)
+            se = ue[(ue.year == y) & (ue.start >= date(y, 6, 1)) & (ue.start + timedelta(days=8) <= c + timedelta(days=1))]
+            et = se.et_mm.where(se.et_mm.notna(), se.get("et8_mm")).sum()
+            pet = se.pet_mm.where(se.pet_mm.notna(), se.get("pet8_mm")).sum()
+            return 100 * et / pet if pet > 0 else np.nan
 
-        rs, sm = ndvi_class(ndvi_dev), mai_class(mai)
+        mai = mai_of(year)
+        mai_pct = percentile(mai, [mai_of(y) for y in SAT_YEARS if y != year])
+
+        rs, sm = ndvi_class(ndvi_dev), mai_class(mai_pct)
         rows.append({
             "unit_id": u.unit_id, "year": year, "cutoff": str(cut), "weeks": f"{weeks[0]}-{weeks[-1]}",
             "rain_mm": round(total, 1), "normal_mm": round(normal, 1), "dev_pct": round(dev, 1), "rain_class": rain_class(dev),
             "spi": round(s, 2), "dry_spell_weeks": dry_weeks, "dry_spell": dry, "trigger1": trigger1(dev, s, dry),
             "ndvi": round(nd, 3), "ndvi_dev_pct": round(ndvi_dev, 1), "vci": round(vci, 1), "rs_class": rs,
             "tci": round(tci, 1), "vhi": round(0.5 * vci + 0.5 * tci, 1),
-            "mai": round(mai, 1), "sm_class": sm,
+            "mai": round(mai, 1), "mai_pct": round(mai_pct, 1), "sm_class": sm,
             "trigger2_provisional": grade(rs, sm),
         })
     return pd.DataFrame(rows)

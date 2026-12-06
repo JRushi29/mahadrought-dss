@@ -49,7 +49,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-        run: gh release view ${{ inputs.release }} >/dev/null 2>&1 || gh release create ${{ inputs.release }} --title "Baseline ${{ inputs.release }}" --notes "Per-village 8-day history for Solapur (Step 3). Building..."
+        run: gh release view ${{ inputs.release }} >/dev/null 2>&1 || gh release create ${{ inputs.release }} --title "Baseline ${{ inputs.release }}" --notes "Per-unit 8-day history (${{ inputs.units }}). Building..."
 
   year:
     needs: setup
@@ -117,4 +117,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release upload ${{ inputs.release }} pipeline/baseline_all.parquet --clobber
-          gh release edit ${{ inputs.release }} --notes "Per-village 8-day history for Solapur, ${{ inputs.first_year }}-${{ inputs.last_year }} (Step 3). baseline_all.parquet = all years; baseline_YYYY.parquet = one year. Checks passed in run ${{ github.run_id }}."
+          gh release edit ${{ inputs.release }} --notes "Per-unit 8-day history (${{ inputs.units }}), ${{ inputs.first_year }}-${{ inputs.last_year }}. baseline_all.parquet = all years; baseline_YYYY.parquet = one year. Checks passed in run ${{ github.run_id }}."
