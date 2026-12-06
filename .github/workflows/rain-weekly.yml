@@ -1,0 +1,50 @@
+name: Weekly rainfall (Step 4)
+
+on:
+  workflow_dispatch:
+    inputs:
+      first_year:
+        default: "1991"
+      last_year:
+        default: "2025"
+      units:
+        type: choice
+        options: [villages, talukas_mh]
+        default: villages
+      release:
+        description: "Baseline release to check against and publish to"
+        default: "baseline-v1"
+
+permissions:
+  contents: write
+
+jobs:
+  weekly:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Get units and baseline
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download boundaries-v1 -p ${{ inputs.units }}.parquet -D pipeline
+          gh release download ${{ inputs.release }} -p baseline_all.parquet -D pipeline
+      - name: Build weekly rainfall
+        working-directory: pipeline
+        env:
+          EE_SERVICE_ACCOUNT_KEY: ${{ secrets.EE_SERVICE_ACCOUNT_KEY }}
+          EE_PROJECT: ${{ vars.EE_PROJECT }}
+        run: python rain_weekly.py --first ${{ inputs.first_year }} --last ${{ inputs.last_year }} --units ${{ inputs.units }}.parquet --simplify ${{ inputs.units == 'talukas_mh' && '0.0005' || '0.0002' }} --out rain_weekly.parquet
+      - name: Verify
+        working-directory: pipeline
+        run: python verify_rain_weekly.py --weekly rain_weekly.parquet --baseline baseline_all.parquet
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload ${{ inputs.release }} pipeline/rain_weekly.parquet --clobber
