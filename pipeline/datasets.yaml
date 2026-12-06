@@ -32,7 +32,7 @@ datasets:
   - {id: COPERNICUS/DEM/GLO30, use: "Terrain, slope, catchments", bands: [DEM]}
   - {id: OpenLandMap/SOL/SOL_TEXTURE-CLASS_USDA-TT_M/v02, use: "Soil texture for water balance", bands: [b0]}
   # Climate
-  - {id: IDAHO_EPSCOR/TERRACLIMATE, use: "Long-term water balance, PDSI", bands: [pr, aet, pet, def, pdsi], live: true, max_age_days: 730}
+  - {id: IDAHO_EPSCOR/TERRACLIMATE, use: "Long-term water balance, PDSI (archive; released yearly, history only)", bands: [pr, aet, pet, def, pdsi]}
   - {id: NASA/GDDP-CMIP6, use: "Future projections (Phase 4)", bands: [pr, tas]}
   # People and settlements
   - {id: WorldPop/GP/100m/pop, use: "Gridded population", bands: [population]}
