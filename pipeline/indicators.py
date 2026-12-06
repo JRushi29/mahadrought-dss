@@ -17,7 +17,10 @@ so moderate needs both groups moderate or worse, and severe needs both severe.
 Definitions used here (documented, not from the Manual):
   season = IMD weeks 22 to the last complete week before the cut-off (week 22 starts 28 May, 27 May in leap years)
   rainfall normal and SPI fit = 1991-2020; SPI = gamma fit (loc 0) of season-to-date rainfall
-  NDVI, LST: mean of the 8-day periods in the 32 days before the cut-off; normal, min and max over 2001-2025
+  NDVI, LST: mean of the 8-day periods in the 32 days before the cut-off
+  NDVI normal = the unit's linear trend over 2001-2025 (assessed year left out) at the assessed year, because
+      cropland NDVI rises ~0.075/decade (irrigation); VCI = position of the detrended value between the
+      detrended min and max (agreed with the user). TCI uses LST min/max over 2001-2025 (no trend removed).
   MAI = season-to-date AET / PET x 100 from MODIS (gap-filled product to 2025, 8-day product after)
 
 Usage: python indicators.py --year 2026 --cutoff 09-30 --units talukas_mh.parquet \
@@ -136,13 +139,17 @@ def compute(units, weekly, eight, year, cutoff):
             c = cut.replace(year=y)
             return ue[(ue.year == y) & (ue.start >= c - timedelta(days=32)) & (ue.start + timedelta(days=8) <= c + timedelta(days=1))]
 
-        ndvi_y = {y: window(y).ndvi_crop.mean() for y in SAT_YEARS}
+        ndvi_y = {y: window(y).ndvi_crop.mean() for y in SAT_YEARS if y != year}
         lst_y = {y: window(y).lst_c.mean() for y in SAT_YEARS}
         nd, ls = window(year).ndvi_crop.mean(), window(year).lst_c.mean()
-        nmean, nmin, nmax = np.nanmean(list(ndvi_y.values())), np.nanmin(list(ndvi_y.values())), np.nanmax(list(ndvi_y.values()))
+        yrs = np.array([y for y, v in ndvi_y.items() if np.isfinite(v)])
+        vals = np.array([ndvi_y[y] for y in yrs])
+        slope, icept = np.polyfit(yrs, vals, 1)
+        trend = icept + slope * year
+        resid = vals - (icept + slope * yrs)
+        ndvi_dev = 100 * (nd - trend) / trend
+        vci = 100 * ((nd - trend) - resid.min()) / (resid.max() - resid.min())
         lmin, lmax = np.nanmin(list(lst_y.values())), np.nanmax(list(lst_y.values()))
-        ndvi_dev = 100 * (nd - nmean) / nmean
-        vci = 100 * (nd - nmin) / (nmax - nmin)
         tci = 100 * (lmax - ls) / (lmax - lmin)
 
         def mai_of(y):
@@ -160,7 +167,7 @@ def compute(units, weekly, eight, year, cutoff):
             "unit_id": u.unit_id, "year": year, "cutoff": str(cut), "weeks": f"{weeks[0]}-{weeks[-1]}",
             "rain_mm": round(total, 1), "normal_mm": round(normal, 1), "dev_pct": round(dev, 1), "rain_class": rain_class(dev),
             "spi": round(s, 2), "dry_spell_weeks": dry_weeks, "dry_spell": dry, "trigger1": trigger1(dev, s, dry),
-            "ndvi": round(nd, 3), "ndvi_dev_pct": round(ndvi_dev, 1), "vci": round(vci, 1), "rs_class": rs,
+            "ndvi": round(nd, 3), "ndvi_trend": round(trend, 3), "ndvi_dev_pct": round(ndvi_dev, 1), "vci": round(vci, 1), "rs_class": rs,
             "tci": round(tci, 1), "vhi": round(0.5 * vci + 0.5 * tci, 1),
             "mai": round(mai, 1), "mai_pct": round(mai_pct, 1), "sm_class": sm,
             "trigger2_provisional": grade(rs, sm),
